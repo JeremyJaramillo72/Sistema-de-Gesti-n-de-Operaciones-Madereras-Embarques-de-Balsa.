@@ -542,14 +542,18 @@
           </button>
         }
 
-        <button type="button" (click)="exportarCSV()"
-          class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition-all apple-btn-active cursor-pointer flex items-center gap-1.5 shadow-2xs">
-          <svg class="w-3.5 h-3.5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
+        <button type="button" (click)="exportarExcel()" [disabled]="guardando()"
+          title="Exportar planilla de horas laborales a Excel (.xlsx)"
+          class="px-3 py-1.5 rounded-xl border border-emerald-200/90 bg-emerald-50/70 hover:bg-emerald-100/80 text-emerald-800 font-bold text-xs transition-all apple-btn-active cursor-pointer flex items-center gap-1.5 shadow-2xs">
+          <svg class="w-3.5 h-3.5 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="m8 13 4 4"/>
+            <path d="m12 13-4 4"/>
+            <line x1="15" y1="13" x2="17" y2="13"/>
+            <line x1="15" y1="17" x2="17" y2="17"/>
           </svg>
-          <span>Excel / CSV</span>
+          <span>Exportar Excel</span>
         </button>
       </div>
 

@@ -5,12 +5,12 @@ import { RouterModule } from '@angular/router';
 import { DataService } from '../../core/services/data.service';
 import { AuthService } from '../../core/services/auth.service';
 import { FeedbackService } from '../../core/services/feedback.service';
+import { ExcelExportService } from '../../core/services/excel-export.service';
 import { RegistroHoraTrabajada } from '../../core/models/boya.models';
 import {
   obtenerFechaHoyEcuador,
   restarDiasFechaEcuador,
   obtenerInicioMesEcuador,
-  formatearTimestampAFechaEcuador,
   obtenerDiaSemanaEcuador
 } from '../../core/utils/fecha.utils';
 
@@ -25,6 +25,7 @@ export class HorasComponent {
   dataService = inject(DataService);
   authService = inject(AuthService);
   feedbackService = inject(FeedbackService);
+  excelExportService = inject(ExcelExportService);
   Math = Math;
 
   guardando = signal<boolean>(false);
@@ -417,37 +418,30 @@ export class HorasComponent {
     this.filtroPeriodo.set('todo');
   }
 
-  exportarCSV() {
+  async exportarExcel() {
+    if (this.guardando()) return;
     const lista = this.horasFiltradas();
     if (lista.length === 0) {
       this.feedbackService.finalizarAdvertencia('No hay registros de horas para exportar');
       return;
     }
 
-    const encabezados = ['Fecha', 'Dia', 'Trabajador', 'Horas', 'Tarifa/Hora ($)', 'Total Pago ($)', 'Actividad', 'Estado', 'Fecha Pago', 'Observaciones'];
-    const lineas = lista.map(h => [
-      h.fecha,
-      this.obtenerDiaSemana(h.fecha),
-      `"${h.trabajador_nombre}"`,
-      h.horas,
-      h.tarifa_por_hora.toFixed(2),
-      h.total_pago.toFixed(2),
-      `"${h.actividad || 'Jornal General'}"`,
-      h.pagado ? 'PAGADO' : 'PENDIENTE',
-      formatearTimestampAFechaEcuador(h.fecha_pago),
-      `"${h.observaciones || ''}"`
-    ]);
-
-    const csvContent = [encabezados.join(','), ...lineas.map(l => l.join(','))].join('\r\n');
-    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `reporte_horas_trabajadas_${obtenerFechaHoyEcuador()}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    this.feedbackService.finalizarExito('Reporte de horas exportado exitosamente');
+    this.guardando.set(true);
+    this.feedbackService.iniciarCarga('Generando planilla de Horas Laborales (.xlsx)...', 'Aplicando formato ejecutivo y fórmulas');
+    try {
+      const periodo = this.fechaDesde() || this.fechaHasta()
+        ? `${this.fechaDesde() || 'Inicio'} al ${this.fechaHasta() || 'Hoy'}`
+        : undefined;
+      await this.excelExportService.exportarHorasExcel(lista, {
+        periodoTexto: periodo,
+        nombreArchivo: `planilla-horas-laborales-${obtenerFechaHoyEcuador()}.xlsx`
+      });
+      this.feedbackService.finalizarExito('¡Planilla de Horas Laborales (.xlsx) generada con éxito!');
+    } catch (err) {
+      console.error('Error exportando horas a Excel:', err);
+      this.feedbackService.finalizarError('No se pudo generar el archivo Excel');
+    } finally {
+      this.guardando.set(false);
+    }
   }
 }

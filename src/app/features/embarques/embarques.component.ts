@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { DataService } from '../../core/services/data.service';
 import { AuthService } from '../../core/services/auth.service';
 import { FeedbackService } from '../../core/services/feedback.service';
+import { ExcelExportService } from '../../core/services/excel-export.service';
 import { EmbarqueTrailer } from '../../core/models/boya.models';
 import {
   obtenerFechaHoyEcuador,
@@ -22,6 +23,7 @@ export class EmbarquesComponent {
   dataService = inject(DataService);
   authService = inject(AuthService);
   feedbackService = inject(FeedbackService);
+  excelExportService = inject(ExcelExportService);
   Math = Math;
 
   guardando = signal<boolean>(false);
@@ -337,6 +339,33 @@ export class EmbarquesComponent {
     } catch (err) {
       console.error(err);
       this.feedbackService.finalizarError('Error al eliminar');
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  async exportarExcel() {
+    if (this.guardando()) return;
+    const lista = this.embarquesFiltrados();
+    if (lista.length === 0) {
+      this.feedbackService.finalizarAdvertencia('No hay embarques en el filtro actual para exportar');
+      return;
+    }
+
+    this.guardando.set(true);
+    this.feedbackService.iniciarCarga('Generando planilla de Embarques (.xlsx)...', 'Aplicando formato ejecutivo y fórmulas');
+    try {
+      const periodo = this.fechaDesde() || this.fechaHasta()
+        ? `${this.fechaDesde() || 'Inicio'} al ${this.fechaHasta() || 'Hoy'}`
+        : undefined;
+      await this.excelExportService.exportarEmbarquesExcel(lista, {
+        periodoTexto: periodo,
+        nombreArchivo: `planilla-embarques-${obtenerFechaHoyEcuador()}.xlsx`
+      });
+      this.feedbackService.finalizarExito('¡Planilla de Embarques (.xlsx) generada con éxito!');
+    } catch (err) {
+      console.error('Error exportando embarques a Excel:', err);
+      this.feedbackService.finalizarError('No se pudo generar el archivo Excel');
     } finally {
       this.guardando.set(false);
     }

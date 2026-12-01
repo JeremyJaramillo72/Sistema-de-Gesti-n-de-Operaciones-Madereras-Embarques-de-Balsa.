@@ -5,6 +5,8 @@ import { ActivatedRoute } from '@angular/router';
 import { DataService } from '../../core/services/data.service';
 import { AuthService } from '../../core/services/auth.service';
 import { FeedbackService } from '../../core/services/feedback.service';
+import { ExcelExportService } from '../../core/services/excel-export.service';
+import { DescargaMadera, EmbarqueTrailer } from '../../core/models/boya.models';
 import {
   obtenerFechaHoyEcuador,
   restarDiasFechaEcuador,
@@ -66,6 +68,7 @@ export class ReportesComponent {
   dataService = inject(DataService);
   authService = inject(AuthService);
   feedbackService = inject(FeedbackService);
+  excelExportService = inject(ExcelExportService);
   route = inject(ActivatedRoute);
 
   guardando = signal<boolean>(false);
@@ -891,47 +894,104 @@ export class ReportesComponent {
     }
   }
 
-  exportarCSV() {
+  async exportarExcel() {
+    if (this.guardando()) return;
     const faenas = this.turnosFiltrados();
     if (faenas.length === 0) {
-      this.feedbackService.finalizarAdvertencia('No hay faenas en el filtro actual para exportar');
+      this.feedbackService.finalizarAdvertencia('No hay registros en el filtro actual para exportar');
       return;
     }
 
-    const filas = faenas.map(t => ({
-      '# Registro': t.numero,
-      Trabajador: t.trabajador,
-      Fecha: t.fecha,
-      'Día': t.diaSemana,
-      Operacion: t.tipo === 'DESCARGA' ? 'Bajada de Madera' : (t.tipo === 'EMBARQUE' ? 'Embarque de Tráiler' : 'Horas Trabajadas'),
-      'Descargó con / Cuadrilla': t.companeros || 'Solo',
-      Detalle: t.detalle,
-      'Monto Jornal / A Cobrar ($)': t.monto,
-      'Monto Pagado / Cobrado ($)': t.montoPagado,
-      'Saldo Pendiente ($)': t.montoPendiente,
-      Estado: t.estado,
-      Observaciones: t.observaciones || ''
-    }));
+    // Reconstruir exactamente los embarques, horas y descargas visibles en el filtro actual
+    const mapaEmb = new Map<string, Set<string>>();
+    const mapaDesc = new Map<string, Set<string>>();
+    const setHoras = new Set<string>();
+
+    for (const f of faenas) {
+      if (f.tipo === 'EMBARQUE') {
+        const s = mapaEmb.get(f.operacionId) || new Set<string>();
+        s.add(f.trabajadorId);
+        mapaEmb.set(f.operacionId, s);
+      } else if (f.tipo === 'DESCARGA') {
+        const s = mapaDesc.get(f.operacionId) || new Set<string>();
+        s.add(f.trabajadorId);
+        mapaDesc.set(f.operacionId, s);
+      } else if (f.tipo === 'HORAS') {
+        setHoras.add(f.operacionId);
+      }
+    }
+
+    const embarquesExport: EmbarqueTrailer[] = this.dataService.misEmbarques()
+      .filter(e => mapaEmb.has(e.id))
+      .map(e => {
+        const ids = mapaEmb.get(e.id)!;
+        const trabs = (e.trabajadores || []).filter(t => ids.has(t.trabajador_id));
+        return {
+          ...e,
+          trabajadores: trabs,
+          total_pago: Number(trabs.reduce((sum, t) => sum + Number(t.monto_individual || 0), 0).toFixed(2))
+        };
+      })
+      .filter(e => e.trabajadores.length > 0);
+
+    const horasExport = this.dataService.misHorasTrabajadas().filter(h => setHoras.has(h.id));
+
+    const descargasExport: DescargaMadera[] = this.dataService.misDescargas()
+      .filter(d => mapaDesc.has(d.id))
+      .map(d => {
+        const ids = mapaDesc.get(d.id)!;
+        const trabs = (d.trabajadores || []).filter(t => ids.has(t.trabajador_id));
+        return {
+          ...d,
+          trabajadores: trabs,
+          total_pago: Number(trabs.reduce((sum, t) => sum + Number(t.monto_individual || 0), 0).toFixed(2))
+        };
+      })
+      .filter(d => d.trabajadores.length > 0);
+
+    const periodoTexto = this.fechaDesde() || this.fechaHasta()
+      ? `${this.fechaDesde() || 'Inicio'} al ${this.fechaHasta() || 'Hoy'}`
+      : undefined;
 
     const tipo = this.filtroTipoOperacion();
-    const nombreArchivo = tipo === 'DESCARGA'
-      ? 'auditoria-bajadas-carros-boya.csv'
-      : tipo === 'EMBARQUE'
-        ? 'auditoria-embarques-trailers-boya.csv'
-        : tipo === 'HORAS'
-          ? 'auditoria-horas-trabajadas-boya.csv'
-          : 'auditoria-faenas-boya.csv';
+    const hoy = this.fechaHoy;
 
-    const etiqueta = tipo === 'DESCARGA'
-      ? 'Bajadas de Carros'
-      : tipo === 'EMBARQUE'
-        ? 'Embarque de Tráilers'
-        : tipo === 'HORAS'
-          ? 'Horas Trabajadas'
-          : 'Combinada';
+    this.guardando.set(true);
+    this.feedbackService.iniciarCarga('Generando planilla Excel (.xlsx)...', 'Aplicando formato ejecutivo y fórmulas');
 
-    this.dataService.exportarCSV(filas, nombreArchivo);
-    this.feedbackService.finalizarExito(`Reporte CSV (${etiqueta}) exportado con éxito`);
+    try {
+      if (embarquesExport.length > 0 && horasExport.length === 0 && descargasExport.length === 0) {
+        await this.excelExportService.exportarEmbarquesExcel(embarquesExport, {
+          periodoTexto,
+          nombreArchivo: `planilla-embarques-${hoy}.xlsx`
+        });
+        this.feedbackService.finalizarExito('¡Planilla de Embarques (.xlsx) exportada con éxito!');
+      } else if (horasExport.length > 0 && embarquesExport.length === 0 && descargasExport.length === 0) {
+        await this.excelExportService.exportarHorasExcel(horasExport, {
+          periodoTexto,
+          nombreArchivo: `planilla-horas-laborales-${hoy}.xlsx`
+        });
+        this.feedbackService.finalizarExito('¡Planilla de Horas Laborales (.xlsx) exportada con éxito!');
+      } else {
+        const nombreArchivo = tipo === 'DESCARGA'
+          ? `planilla-bajadas-carros-${hoy}.xlsx`
+          : `planilla-auditoria-boyacontrol-${hoy}.xlsx`;
+
+        await this.excelExportService.exportarAuditoriaCombinadaExcel({
+          embarques: embarquesExport,
+          horas: horasExport,
+          descargas: descargasExport,
+          periodoTexto,
+          nombreArchivo
+        });
+        this.feedbackService.finalizarExito('¡Planilla Excel (.xlsx) exportada con éxito!');
+      }
+    } catch (err) {
+      console.error('Error exportando a Excel:', err);
+      this.feedbackService.finalizarError('No se pudo generar el archivo Excel');
+    } finally {
+      this.guardando.set(false);
+    }
   }
 
   imprimirReporte() {

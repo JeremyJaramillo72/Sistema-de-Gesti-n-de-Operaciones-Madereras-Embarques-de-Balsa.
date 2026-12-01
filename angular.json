@@ -34,7 +34,8 @@
               "html2canvas",
               "core-js",
               "raf",
-              "rgbcolor"
+              "rgbcolor",
+              "exceljs"
             ]
           },
           "configurations": {
