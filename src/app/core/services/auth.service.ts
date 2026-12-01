@@ -3,6 +3,10 @@ import { Router } from '@angular/router';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../../environments/environment';
 import { Usuario, NuevoUsuarioDTO, RegistroUsuarioDTO, RolUsuario } from '../models/usuario.models';
+import {
+  obtenerFechaHoyEcuador,
+  obtenerFechaHoraEcuador
+} from '../utils/fecha.utils';
 
 const STORAGE_KEYS = {
   USUARIOS: 'boya_usuarios',
@@ -531,7 +535,7 @@ export class AuthService {
     }
 
     // Actualizar último acceso
-    const fechaHora = new Date().toLocaleString();
+    const fechaHora = obtenerFechaHoraEcuador();
     await this.actualizarUsuario(usuarioEncontrado.id, { ultimo_acceso: fechaHora });
 
     const usuarioActualizado = { ...usuarioEncontrado, ultimo_acceso: fechaHora };
@@ -585,7 +589,7 @@ export class AuthService {
       password: passTrim,
       rol: dto.rol || 'USUARIO',
       activo: true,
-      created_at: new Date().toISOString().split('T')[0]
+      created_at: obtenerFechaHoyEcuador()
     };
 
     const lista = [...this.usuarios(), nuevo];
@@ -638,7 +642,7 @@ export class AuthService {
       password: passTrim,
       rol: 'USUARIO', // Siempre rol USUARIO para registro público
       activo: true,
-      created_at: new Date().toISOString().split('T')[0]
+      created_at: obtenerFechaHoyEcuador()
     };
 
     const lista = [...this.usuarios(), nuevo];

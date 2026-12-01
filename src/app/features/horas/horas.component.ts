@@ -6,6 +6,13 @@ import { DataService } from '../../core/services/data.service';
 import { AuthService } from '../../core/services/auth.service';
 import { FeedbackService } from '../../core/services/feedback.service';
 import { RegistroHoraTrabajada } from '../../core/models/boya.models';
+import {
+  obtenerFechaHoyEcuador,
+  restarDiasFechaEcuador,
+  obtenerInicioMesEcuador,
+  formatearTimestampAFechaEcuador,
+  obtenerDiaSemanaEcuador
+} from '../../core/utils/fecha.utils';
 
 @Component({
   selector: 'app-horas',
@@ -41,7 +48,7 @@ export class HorasComponent {
   mensajeExito = signal<string>('');
 
   // CAMPOS DEL FORMULARIO
-  fecha = new Date().toISOString().split('T')[0];
+  fecha = obtenerFechaHoyEcuador();
   horas = signal<number>(8);
   tarifaPorHora = signal<number>(2.50); // Tarifa por defecto solicitada: $2.50 / hora
   actividad: string = 'Jornal General';
@@ -135,15 +142,7 @@ export class HorasComponent {
   }
 
   obtenerDiaSemana(fechaStr: string): string {
-    if (!fechaStr) return '';
-    const partes = fechaStr.split('-');
-    if (partes.length !== 3) return '';
-    const y = parseInt(partes[0], 10);
-    const m = parseInt(partes[1], 10) - 1;
-    const d = parseInt(partes[2], 10);
-    const fecha = new Date(y, m, d, 12, 0, 0);
-    const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-    return dias[fecha.getDay()] || '';
+    return obtenerDiaSemanaEcuador(fechaStr);
   }
 
   establecerHoras(cantidad: number) {
@@ -212,7 +211,7 @@ export class HorasComponent {
     }
     this.modoEdicion.set(false);
     this.idEnEdicion.set(null);
-    this.fecha = new Date().toISOString().split('T')[0];
+    this.fecha = obtenerFechaHoyEcuador();
     this.horas.set(8);
     this.tarifaPorHora.set(2.50);
     this.actividad = 'Jornal General';
@@ -389,21 +388,17 @@ export class HorasComponent {
 
   establecerPeriodo(tipo: 'hoy' | '7dias' | 'mes' | 'todo') {
     this.filtroPeriodo.set(tipo);
-    const hoy = new Date();
-    const formato = (d: Date) => d.toISOString().split('T')[0];
+    const hoy = obtenerFechaHoyEcuador();
 
     if (tipo === 'hoy') {
-      this.fechaDesde.set(formato(hoy));
-      this.fechaHasta.set(formato(hoy));
+      this.fechaDesde.set(hoy);
+      this.fechaHasta.set(hoy);
     } else if (tipo === '7dias') {
-      const hace7 = new Date();
-      hace7.setDate(hoy.getDate() - 7);
-      this.fechaDesde.set(formato(hace7));
-      this.fechaHasta.set(formato(hoy));
+      this.fechaDesde.set(restarDiasFechaEcuador(7, hoy));
+      this.fechaHasta.set(hoy);
     } else if (tipo === 'mes') {
-      const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-      this.fechaDesde.set(formato(inicioMes));
-      this.fechaHasta.set(formato(hoy));
+      this.fechaDesde.set(obtenerInicioMesEcuador(hoy));
+      this.fechaHasta.set(hoy);
     } else {
       this.fechaDesde.set('');
       this.fechaHasta.set('');
@@ -439,7 +434,7 @@ export class HorasComponent {
       h.total_pago.toFixed(2),
       `"${h.actividad || 'Jornal General'}"`,
       h.pagado ? 'PAGADO' : 'PENDIENTE',
-      h.fecha_pago ? h.fecha_pago.split('T')[0] : '',
+      formatearTimestampAFechaEcuador(h.fecha_pago),
       `"${h.observaciones || ''}"`
     ]);
 
@@ -448,7 +443,7 @@ export class HorasComponent {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `reporte_horas_trabajadas_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `reporte_horas_trabajadas_${obtenerFechaHoyEcuador()}.csv`);
     link.style.visibility = 'hidden';
     document.body.appendChild(link);
     link.click();

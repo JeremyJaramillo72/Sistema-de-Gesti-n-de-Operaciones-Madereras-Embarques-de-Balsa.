@@ -5,6 +5,11 @@ import { DataService } from '../../core/services/data.service';
 import { AuthService } from '../../core/services/auth.service';
 import { FeedbackService } from '../../core/services/feedback.service';
 import { EmbarqueTrailer } from '../../core/models/boya.models';
+import {
+  obtenerFechaHoyEcuador,
+  restarDiasFechaEcuador,
+  obtenerInicioMesEcuador
+} from '../../core/utils/fecha.utils';
 
 @Component({
   selector: 'app-embarques',
@@ -37,7 +42,7 @@ export class EmbarquesComponent {
   mensajeExito = signal<string>('');
 
   // Datos del formulario
-  fecha = new Date().toISOString().split('T')[0];
+  fecha = obtenerFechaHoyEcuador();
   cantidadTrailers = signal<number>(1);
   tarifaPorPersona = signal<number>(7.00);
   observaciones = '';
@@ -177,24 +182,20 @@ export class EmbarquesComponent {
   }
 
   establecerPeriodo(tipo: 'hoy' | 'semana' | 'abril' | 'mes' | 'todo') {
-    const hoy = new Date();
-    const formato = (d: Date) => d.toISOString().split('T')[0];
+    const hoy = obtenerFechaHoyEcuador();
 
     if (tipo === 'hoy') {
-      this.fechaDesde.set(formato(hoy));
-      this.fechaHasta.set(formato(hoy));
+      this.fechaDesde.set(hoy);
+      this.fechaHasta.set(hoy);
     } else if (tipo === 'semana') {
-      const hace7 = new Date();
-      hace7.setDate(hoy.getDate() - 7);
-      this.fechaDesde.set(formato(hace7));
-      this.fechaHasta.set(formato(hoy));
+      this.fechaDesde.set(restarDiasFechaEcuador(7, hoy));
+      this.fechaHasta.set(hoy);
     } else if (tipo === 'abril') {
       this.fechaDesde.set('2026-04-20');
       this.fechaHasta.set('2026-04-26');
     } else if (tipo === 'mes') {
-      const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-      this.fechaDesde.set(formato(inicioMes));
-      this.fechaHasta.set(formato(hoy));
+      this.fechaDesde.set(obtenerInicioMesEcuador(hoy));
+      this.fechaHasta.set(hoy);
     } else {
       this.fechaDesde.set('');
       this.fechaHasta.set('');
@@ -215,7 +216,7 @@ export class EmbarquesComponent {
     }
     this.modoEdicion.set(false);
     this.idEnEdicion.set(null);
-    this.fecha = new Date().toISOString().split('T')[0];
+    this.fecha = obtenerFechaHoyEcuador();
     this.cantidadTrailers.set(1);
     this.tarifaPorPersona.set(7.00);
     this.observaciones = '';

@@ -5,6 +5,12 @@ import { ActivatedRoute } from '@angular/router';
 import { DataService } from '../../core/services/data.service';
 import { AuthService } from '../../core/services/auth.service';
 import { FeedbackService } from '../../core/services/feedback.service';
+import {
+  obtenerFechaHoyEcuador,
+  restarDiasFechaEcuador,
+  obtenerInicioMesEcuador,
+  obtenerDiaSemanaEcuador
+} from '../../core/utils/fecha.utils';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -63,7 +69,9 @@ export class ReportesComponent {
   route = inject(ActivatedRoute);
 
   guardando = signal<boolean>(false);
-  fechaHoy = new Date().toISOString().split('T')[0];
+  get fechaHoy(): string {
+    return obtenerFechaHoyEcuador();
+  }
 
   // FILTROS REACTIVOS COMO SIGNALS
   terminoBusqueda = signal<string>('');
@@ -205,37 +213,25 @@ export class ReportesComponent {
   }
 
   obtenerDiaSemana(fechaStr: string): string {
-    if (!fechaStr) return '';
-    const partes = fechaStr.split('-');
-    if (partes.length !== 3) return '';
-    const y = parseInt(partes[0], 10);
-    const m = parseInt(partes[1], 10) - 1;
-    const d = parseInt(partes[2], 10);
-    const fecha = new Date(y, m, d, 12, 0, 0);
-    const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-    return dias[fecha.getDay()] || '';
+    return obtenerDiaSemanaEcuador(fechaStr);
   }
 
   cambiarPeriodo(periodo: 'hoy' | '7dias' | 'mes' | 'semana_abril' | 'todo') {
     this.filtroPeriodo.set(periodo);
-    const hoy = new Date();
-    const formato = (d: Date) => d.toISOString().split('T')[0];
+    const hoy = obtenerFechaHoyEcuador();
 
     if (periodo === 'hoy') {
-      this.fechaDesde.set(formato(hoy));
-      this.fechaHasta.set(formato(hoy));
+      this.fechaDesde.set(hoy);
+      this.fechaHasta.set(hoy);
     } else if (periodo === '7dias') {
-      const hace7 = new Date();
-      hace7.setDate(hoy.getDate() - 7);
-      this.fechaDesde.set(formato(hace7));
-      this.fechaHasta.set(formato(hoy));
+      this.fechaDesde.set(restarDiasFechaEcuador(7, hoy));
+      this.fechaHasta.set(hoy);
     } else if (periodo === 'semana_abril') {
       this.fechaDesde.set('2026-04-20');
       this.fechaHasta.set('2026-04-26');
     } else if (periodo === 'mes') {
-      const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-      this.fechaDesde.set(formato(inicioMes));
-      this.fechaHasta.set(formato(hoy));
+      this.fechaDesde.set(obtenerInicioMesEcuador(hoy));
+      this.fechaHasta.set(hoy);
     } else {
       this.fechaDesde.set('');
       this.fechaHasta.set('');

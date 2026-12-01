@@ -2,6 +2,7 @@ import { Injectable, signal, computed, inject } from '@angular/core';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
+import { formatearTimestampAFechaEcuador } from '../utils/fecha.utils';
 import {
   Trabajador,
   DescargaMadera,
@@ -1723,7 +1724,7 @@ export class DataService {
         `"${m.trabajador_nombre}"`,
         m.monto.toFixed(2),
         m.pagado ? 'PAGADO' : 'PENDIENTE',
-        m.fecha_pago ? m.fecha_pago.split('T')[0] : ''
+        formatearTimestampAFechaEcuador(m.fecha_pago)
       ]);
       contenidoCSV = [encabezados.join(','), ...lineas.map(l => l.join(','))].join('\r\n');
     } else {

@@ -3,6 +3,10 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { DataService } from '../../core/services/data.service';
 import { AuthService } from '../../core/services/auth.service';
+import {
+  obtenerFechaLargaEcuador,
+  obtenerHoraEcuador
+} from '../../core/utils/fecha.utils';
 
 interface TopTrabajador {
   id: string;
@@ -40,15 +44,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   private actualizarHora() {
     const ahora = new Date();
-    const opciones: Intl.DateTimeFormatOptions = { 
-      weekday: 'long', 
-      year: 'numeric', 
-      month: 'long', 
-      day: 'numeric' 
-    };
-    const fechaStr = ahora.toLocaleDateString('es-ES', opciones);
-    this.fechaHoy = fechaStr.charAt(0).toUpperCase() + fechaStr.slice(1);
-    this.horaActual = ahora.toTimeString().split(' ')[0];
+    this.fechaHoy = obtenerFechaLargaEcuador(ahora);
+    this.horaActual = obtenerHoraEcuador(ahora);
   }
 
   // MÉTRICAS COMPUTADAS CON AISLAMIENTO ESTRICTO POR USUARIO

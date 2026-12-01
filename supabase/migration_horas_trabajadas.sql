@@ -5,7 +5,7 @@
 
 CREATE TABLE IF NOT EXISTS public.horas_trabajadas (
     id TEXT PRIMARY KEY,
-    fecha DATE NOT NULL DEFAULT CURRENT_DATE,
+    fecha DATE NOT NULL DEFAULT (timezone('America/Guayaquil', now()))::date,
     trabajador_id TEXT NOT NULL,
     trabajador_nombre TEXT NOT NULL,
     horas NUMERIC(6, 2) NOT NULL DEFAULT 8.00,

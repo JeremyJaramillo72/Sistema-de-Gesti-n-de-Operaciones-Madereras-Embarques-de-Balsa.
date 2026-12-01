@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS public.trabajadores (
 -- 2. Tabla de Descargas de Madera (Carros / Camiones de boya en troza)
 CREATE TABLE IF NOT EXISTS public.descargas_madera (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    fecha DATE NOT NULL DEFAULT CURRENT_DATE,
+    fecha DATE NOT NULL DEFAULT (timezone('America/Guayaquil', now()))::date,
     cantidad_carros INTEGER NOT NULL DEFAULT 1 CHECK (cantidad_carros > 0),
     filas_por_carro INTEGER NOT NULL DEFAULT 3 CHECK (filas_por_carro > 0),
     tarifa_por_fila NUMERIC(10, 2) NOT NULL DEFAULT 5.00,
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS public.descarga_trabajadores (
 -- 4. Tabla de Embarques de Tráilers (Bloques de Boya terminados)
 CREATE TABLE IF NOT EXISTS public.embarques_trailer (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    fecha DATE NOT NULL DEFAULT CURRENT_DATE,
+    fecha DATE NOT NULL DEFAULT (timezone('America/Guayaquil', now()))::date,
     cantidad_trailers INTEGER NOT NULL DEFAULT 1 CHECK (cantidad_trailers > 0),
     tarifa_por_persona_trailer NUMERIC(10, 2) NOT NULL DEFAULT 7.00,
     total_pago NUMERIC(10, 2) NOT NULL,
@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS public.usuarios (
 -- 7. Tabla de Horas Trabajadas (Jornales y Horas Extras @ $2.50 base)
 CREATE TABLE IF NOT EXISTS public.horas_trabajadas (
     id TEXT PRIMARY KEY,
-    fecha DATE NOT NULL DEFAULT CURRENT_DATE,
+    fecha DATE NOT NULL DEFAULT (timezone('America/Guayaquil', now()))::date,
     trabajador_id TEXT NOT NULL,
     trabajador_nombre TEXT NOT NULL,
     horas NUMERIC(6, 2) NOT NULL DEFAULT 8.00,
