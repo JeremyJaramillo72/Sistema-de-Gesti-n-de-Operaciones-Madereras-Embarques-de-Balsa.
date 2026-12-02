@@ -44,7 +44,8 @@ export interface OpcionesExportacionExcel {
 }
 
 const FORMATO_CONTABLE_USD = '_("$"* #,##0.00_);_("$"* (#,##0.00);_("$"* "-"??_);_(@_)';
-const FORMATO_CANTIDAD = '0.##';
+const FORMATO_ENTERO = '#,##0';
+const FORMATO_GENERAL = 'General';
 
 @Injectable({
   providedIn: 'root'
@@ -501,6 +502,8 @@ export class ExcelExportService {
       }
     });
 
+    const formatoCantidad = cfg.etiquetaCantidad === 'HORAS' ? FORMATO_GENERAL : FORMATO_ENTERO;
+
     ws.columns = [
       { key: 'trabajador', width: 38 },
       { key: 'cantidad', width: 14 },
@@ -631,7 +634,7 @@ export class ExcelExportService {
 
         const cCant = ws.getCell(rowIdx, 2);
         cCant.value = fila.cantidad;
-        cCant.numFmt = FORMATO_CANTIDAD;
+        cCant.numFmt = formatoCantidad;
         cCant.font = { name: 'Calibri', size: 10, color: { argb: 'FF1E293B' } };
         cCant.alignment = { vertical: 'middle', horizontal: 'center' };
 
@@ -685,7 +688,7 @@ export class ExcelExportService {
         ultimaFilaDatos >= primeraFilaDatos
           ? { formula: `SUM(B${primeraFilaDatos}:B${ultimaFilaDatos})`, result: bloqueCant }
           : 0;
-      cTotCant.numFmt = FORMATO_CANTIDAD;
+      cTotCant.numFmt = formatoCantidad;
       cTotCant.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
       cTotCant.alignment = { vertical: 'middle', horizontal: 'center' };
       cTotCant.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
@@ -760,7 +763,7 @@ export class ExcelExportService {
         formula: filasTotalesBloques.map(r => `B${r}`).join('+'),
         result: granTotalCantidad
       };
-      gCant.numFmt = FORMATO_CANTIDAD;
+      gCant.numFmt = formatoCantidad;
       gCant.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
       gCant.alignment = { vertical: 'middle', horizontal: 'center' };
       gCant.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
@@ -962,6 +965,8 @@ export class ExcelExportService {
       }
     });
 
+    const formatoCantidad = etiquetaCantidad === 'HORAS' ? FORMATO_GENERAL : FORMATO_ENTERO;
+
     ws.columns = [
       { key: 'trabajador', width: 34 },
       { key: 'cantidad', width: 14 },
@@ -1023,7 +1028,7 @@ export class ExcelExportService {
 
       const cCant = ws.getCell(r, 2);
       cCant.value = item.cantidad;
-      cCant.numFmt = FORMATO_CANTIDAD;
+      cCant.numFmt = formatoCantidad;
       cCant.font = { name: 'Calibri', size: 10, color: { argb: 'FF1E293B' } };
       cCant.alignment = { vertical: 'middle', horizontal: 'center' };
 
@@ -1070,7 +1075,7 @@ export class ExcelExportService {
       ws.getCell(r, 1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
       ws.getCell(r, 2).value = { formula: `SUM(B5:B${last})`, result: sumCant };
-      ws.getCell(r, 2).numFmt = FORMATO_CANTIDAD;
+      ws.getCell(r, 2).numFmt = formatoCantidad;
       ws.getCell(r, 2).font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
       ws.getCell(r, 2).alignment = { vertical: 'middle', horizontal: 'center' };
 
