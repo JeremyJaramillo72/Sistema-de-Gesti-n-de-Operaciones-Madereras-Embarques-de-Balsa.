@@ -48,14 +48,48 @@ export class DescargasComponent {
   tarifaPorFila = signal<number>(5.00);
   observaciones = '';
   seleccionadosIds = signal<string[]>([]);
+  modoRepartoPersonalizado = signal<boolean>(false);
+  montosPersonalizados = signal<Record<string, number>>({});
 
-  totalCalculado = computed(() => {
+  totalBaseCarro = computed(() => {
     return Number((this.cantidadCarros() * this.filasPorCarro() * this.tarifaPorFila()).toFixed(2));
   });
 
+  trabajadoresSeleccionadosDetalle = computed(() => {
+    const lista = this.dataService.trabajadoresParaFaena();
+    return this.seleccionadosIds().map(id => {
+      const t = lista.find(w => w.id === id);
+      const nombre = t ? (t.alias || t.nombre) : 'Trabajador';
+      const esYo = t ? this.esMiTrabajador(t) : false;
+      return { id, nombre, esYo };
+    });
+  });
+
+  totalCalculado = computed(() => {
+    if (!this.modoRepartoPersonalizado()) {
+      return this.totalBaseCarro();
+    }
+    const ids = this.seleccionadosIds();
+    if (ids.length === 0) return this.totalBaseCarro();
+    const mapa = this.montosPersonalizados();
+    const suma = ids.reduce((acc, id) => acc + Number(mapa[id] ?? 0), 0);
+    return Number(suma.toFixed(2));
+  });
+
+  diferenciaReparto = computed(() => {
+    return Number((this.totalBaseCarro() - this.totalCalculado()).toFixed(2));
+  });
+
   montoPorPersonaCalculado = computed(() => {
-    const cant = Math.max(this.seleccionadosIds().length, 1);
-    return Number((this.totalCalculado() / cant).toFixed(2));
+    const ids = this.seleccionadosIds();
+    if (!this.modoRepartoPersonalizado()) {
+      const cant = Math.max(ids.length, 1);
+      return Number((this.totalBaseCarro() / cant).toFixed(2));
+    }
+    if (ids.length === 0) return 0;
+    const detalle = this.trabajadoresSeleccionadosDetalle();
+    const mi = detalle.find(t => t.esYo) || detalle[0];
+    return Number((this.montosPersonalizados()[mi.id] ?? 0).toFixed(2));
   });
 
   // LISTADO REACTIVO: Se actualiza INMEDIATAMENTE ante cualquier cambio de fecha o texto
@@ -209,6 +243,8 @@ export class DescargasComponent {
     this.filasPorCarro.set(3);
     this.tarifaPorFila.set(5.00);
     this.observaciones = '';
+    this.modoRepartoPersonalizado.set(false);
+    this.montosPersonalizados.set({});
     this.seleccionarTrabajadorPorDefecto();
     this.mostrarFormulario.set(true);
   }
@@ -216,6 +252,16 @@ export class DescargasComponent {
   puedeModificar(d: DescargaMadera): boolean {
     if (this.authService.esAdmin()) return true;
     return this.dataService.esMiRegistro(d);
+  }
+
+  esRepartoPersonalizado(d: DescargaMadera): boolean {
+    const trabs = d.trabajadores || [];
+    if (trabs.length === 0) return false;
+    const base = Number((d.cantidad_carros * d.filas_por_carro * (d.tarifa_por_fila || 5)).toFixed(2));
+    if (Math.abs(Number(d.total_pago || 0) - base) > 0.05) return true;
+    if (trabs.length <= 1) return false;
+    const esperado = base / trabs.length;
+    return trabs.some(t => Math.abs(Number(t.monto_individual || 0) - esperado) > 0.05);
   }
 
   iniciarEdicion(d: DescargaMadera) {
@@ -228,6 +274,19 @@ export class DescargasComponent {
     this.tarifaPorFila.set(d.tarifa_por_fila);
     this.observaciones = d.observaciones || '';
     this.seleccionadosIds.set(d.trabajadores.map(t => t.trabajador_id));
+
+    if (this.esRepartoPersonalizado(d)) {
+      const mapa: Record<string, number> = {};
+      d.trabajadores.forEach(t => {
+        mapa[t.trabajador_id] = Number(Number(t.monto_individual || 0).toFixed(2));
+      });
+      this.montosPersonalizados.set(mapa);
+      this.modoRepartoPersonalizado.set(true);
+    } else {
+      this.modoRepartoPersonalizado.set(false);
+      this.montosPersonalizados.set({});
+    }
+
     this.mostrarFormulario.set(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -235,15 +294,97 @@ export class DescargasComponent {
   cancelarEdicion() {
     this.modoEdicion.set(false);
     this.idEnEdicion.set(null);
+    this.modoRepartoPersonalizado.set(false);
+    this.montosPersonalizados.set({});
     this.mostrarFormulario.set(false);
+  }
+
+  activarRepartoPersonalizado(activo: boolean) {
+    if (!activo) {
+      this.modoRepartoPersonalizado.set(false);
+      return;
+    }
+    this.repartirEnPartesIguales();
+    this.modoRepartoPersonalizado.set(true);
+  }
+
+  repartirEnPartesIguales() {
+    const ids = this.seleccionadosIds();
+    const total = this.totalBaseCarro();
+    const mapa: Record<string, number> = {};
+    if (ids.length > 0) {
+      const baseUnit = Math.floor((total * 100) / ids.length) / 100;
+      const resto = Number((total - baseUnit * ids.length).toFixed(2));
+      ids.forEach((id, idx) => {
+        mapa[id] = Number((baseUnit + (idx === 0 ? resto : 0)).toFixed(2));
+      });
+    }
+    this.montosPersonalizados.set(mapa);
+  }
+
+  obtenerMontoPersonalizado(id: string): number {
+    return Number((this.montosPersonalizados()[id] ?? 0).toFixed(2));
+  }
+
+  actualizarMontoTrabajador(id: string, valor: any) {
+    const num = Math.max(0, Number(valor));
+    const limpio = Number.isNaN(num) ? 0 : Number(num.toFixed(2));
+    this.montosPersonalizados.update(mapa => ({
+      ...mapa,
+      [id]: limpio
+    }));
+  }
+
+  ajustarMontoPaso(id: string, delta: number) {
+    const ids = this.seleccionadosIds();
+    const mapa = { ...this.montosPersonalizados() };
+    const actual = Number(mapa[id] ?? 0);
+    const nuevo = Math.max(0, Number((actual + delta).toFixed(2)));
+    const cambioReal = Number((nuevo - actual).toFixed(2));
+
+    // Con 2 trabajadores y total cuadrado, trasladar el monto al otro compañero en 1 solo toque
+    if (ids.length === 2 && Math.abs(this.diferenciaReparto()) < 0.01) {
+      const otroId = ids.find(x => x !== id)!;
+      const otroActual = Number(mapa[otroId] ?? 0);
+      const otroNuevo = Number((otroActual - cambioReal).toFixed(2));
+      if (otroNuevo >= 0) {
+        mapa[id] = nuevo;
+        mapa[otroId] = otroNuevo;
+        this.montosPersonalizados.set(mapa);
+        return;
+      }
+    }
+
+    mapa[id] = nuevo;
+    this.montosPersonalizados.set(mapa);
+  }
+
+  cuadrarRestanteEnTrabajador(id: string) {
+    const diff = this.diferenciaReparto();
+    if (Math.abs(diff) < 0.01) return;
+    const actual = this.obtenerMontoPersonalizado(id);
+    const nuevo = Math.max(0, Number((actual + diff).toFixed(2)));
+    this.actualizarMontoTrabajador(id, nuevo);
   }
 
   toggleTrabajador(id: string) {
     const actuales = this.seleccionadosIds();
     if (actuales.includes(id)) {
-      this.seleccionadosIds.set(actuales.filter(i => i !== id));
+      const nuevos = actuales.filter(i => i !== id);
+      this.seleccionadosIds.set(nuevos);
+      if (this.modoRepartoPersonalizado()) {
+        const mapa = { ...this.montosPersonalizados() };
+        delete mapa[id];
+        this.montosPersonalizados.set(mapa);
+      }
     } else {
-      this.seleccionadosIds.set([...actuales, id]);
+      const nuevos = [...actuales, id];
+      this.seleccionadosIds.set(nuevos);
+      if (this.modoRepartoPersonalizado()) {
+        const diff = this.diferenciaReparto();
+        const inicial = diff > 0 ? diff : 0;
+        this.montosPersonalizados.update(m => ({ ...m, [id]: Number(inicial.toFixed(2)) }));
+      }
     }
   }
 
@@ -253,10 +394,16 @@ export class DescargasComponent {
 
   seleccionarTodosTrabajadores() {
     this.seleccionadosIds.set(this.dataService.trabajadoresParaFaena().map(t => t.id));
+    if (this.modoRepartoPersonalizado()) {
+      this.repartirEnPartesIguales();
+    }
   }
 
   limpiarSeleccionTrabajadores() {
     this.seleccionadosIds.set([]);
+    if (this.modoRepartoPersonalizado()) {
+      this.montosPersonalizados.set({});
+    }
   }
 
   async guardarDescarga() {
@@ -270,6 +417,14 @@ export class DescargasComponent {
       'Sincronizando con la nube... por favor espera'
     );
 
+    let montosPayload: Record<string, number> | undefined;
+    if (this.modoRepartoPersonalizado()) {
+      montosPayload = {};
+      for (const tid of this.seleccionadosIds()) {
+        montosPayload[tid] = this.obtenerMontoPersonalizado(tid);
+      }
+    }
+
     try {
       if (esEdicion) {
         await this.dataService.actualizarDescarga(this.idEnEdicion()!, {
@@ -278,6 +433,7 @@ export class DescargasComponent {
           filas_por_carro: Number(this.filasPorCarro()),
           tarifa_por_fila: Number(this.tarifaPorFila()),
           trabajadores_ids: this.seleccionadosIds(),
+          montos_personalizados: montosPayload,
           observaciones: this.observaciones
         });
         this.feedbackService.finalizarExito('¡Bajada de madera actualizada con éxito!');
@@ -289,10 +445,13 @@ export class DescargasComponent {
           filas_por_carro: Number(this.filasPorCarro()),
           tarifa_por_fila: Number(this.tarifaPorFila()),
           trabajadores_ids: this.seleccionadosIds(),
+          montos_personalizados: montosPayload,
           observaciones: this.observaciones
         });
         this.feedbackService.finalizarExito('¡Nueva bajada guardada con éxito!');
         this.mostrarFormulario.set(false);
+        this.modoRepartoPersonalizado.set(false);
+        this.montosPersonalizados.set({});
         this.observaciones = '';
       }
     } catch (err) {

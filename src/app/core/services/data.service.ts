@@ -834,26 +834,39 @@ export class DataService {
     filas_por_carro: number;
     tarifa_por_fila?: number;
     trabajadores_ids: string[];
+    montos_personalizados?: Record<string, number>;
     observaciones?: string;
   }): Promise<DescargaMadera> {
     const tarifa = datos.tarifa_por_fila ?? 5.00;
-    const totalPago = Number((datos.cantidad_carros * datos.filas_por_carro * tarifa).toFixed(2));
+    const totalBase = Number((datos.cantidad_carros * datos.filas_por_carro * tarifa).toFixed(2));
     const cantTrabajadores = Math.max(datos.trabajadores_ids.length, 1);
-    const montoIndividual = Number((totalPago / cantTrabajadores).toFixed(2));
+    const montoIndividualBase = Number((totalBase / cantTrabajadores).toFixed(2));
+    const usaPersonalizado = Boolean(
+      datos.montos_personalizados && Object.keys(datos.montos_personalizados).length > 0
+    );
 
     const idDescarga = crypto.randomUUID ? crypto.randomUUID() : 'desc_' + Date.now();
 
     const listaTrabajadores: DescargaMadera['trabajadores'] = datos.trabajadores_ids.map(tid => {
       const t = this.trabajadores().find(w => w.id === tid);
+      const montoPers = usaPersonalizado ? datos.montos_personalizados?.[tid] : undefined;
+      const montoFinal =
+        montoPers !== undefined && !Number.isNaN(Number(montoPers))
+          ? Number(Math.max(0, Number(montoPers)).toFixed(2))
+          : montoIndividualBase;
       return {
         id: crypto.randomUUID ? crypto.randomUUID() : 'dt_' + Math.random(),
         descarga_id: idDescarga,
         trabajador_id: tid,
         trabajador_nombre: t ? (t.alias || t.nombre) : 'Trabajador',
-        monto_individual: montoIndividual,
+        monto_individual: montoFinal,
         pagado: false
       };
     });
+
+    const totalPago = usaPersonalizado
+      ? Number(listaTrabajadores.reduce((acc, item) => acc + item.monto_individual, 0).toFixed(2))
+      : totalBase;
 
     const user = this.authService.usuarioActual();
     const userId = user?.id || 'usr_admin_jeremy';
@@ -919,15 +932,19 @@ export class DataService {
     filas_por_carro: number;
     tarifa_por_fila?: number;
     trabajadores_ids: string[];
+    montos_personalizados?: Record<string, number>;
     observaciones?: string;
   }): Promise<DescargaMadera | null> {
     const descargaActual = this.descargas().find(d => d.id === id);
     if (!descargaActual) return null;
 
     const tarifa = datos.tarifa_por_fila ?? descargaActual.tarifa_por_fila ?? 5.00;
-    const totalPago = Number((datos.cantidad_carros * datos.filas_por_carro * tarifa).toFixed(2));
+    const totalBase = Number((datos.cantidad_carros * datos.filas_por_carro * tarifa).toFixed(2));
     const cantTrabajadores = Math.max(datos.trabajadores_ids.length, 1);
-    const montoIndividual = Number((totalPago / cantTrabajadores).toFixed(2));
+    const montoIndividualBase = Number((totalBase / cantTrabajadores).toFixed(2));
+    const usaPersonalizado = Boolean(
+      datos.montos_personalizados && Object.keys(datos.montos_personalizados).length > 0
+    );
 
     const mapaPagados = new Map<string, { pagado: boolean; fecha_pago?: string }>();
     descargaActual.trabajadores.forEach(t => {
@@ -937,16 +954,25 @@ export class DataService {
     const listaTrabajadores: DescargaMadera['trabajadores'] = datos.trabajadores_ids.map(tid => {
       const t = this.trabajadores().find(w => w.id === tid);
       const prev = mapaPagados.get(tid);
+      const montoPers = usaPersonalizado ? datos.montos_personalizados?.[tid] : undefined;
+      const montoFinal =
+        montoPers !== undefined && !Number.isNaN(Number(montoPers))
+          ? Number(Math.max(0, Number(montoPers)).toFixed(2))
+          : montoIndividualBase;
       return {
         id: crypto.randomUUID ? crypto.randomUUID() : 'dt_' + Math.random(),
         descarga_id: id,
         trabajador_id: tid,
         trabajador_nombre: t ? (t.alias || t.nombre) : 'Trabajador',
-        monto_individual: montoIndividual,
+        monto_individual: montoFinal,
         pagado: prev ? prev.pagado : false,
         fecha_pago: prev ? prev.fecha_pago : undefined
       };
     });
+
+    const totalPago = usaPersonalizado
+      ? Number(listaTrabajadores.reduce((acc, item) => acc + item.monto_individual, 0).toFixed(2))
+      : totalBase;
 
     const userId = descargaActual.usuario_id || this.authService.usuarioActual()?.id || 'usr_admin_jeremy';
     const userNom = descargaActual.usuario_creador || this.authService.usuarioActual()?.usuario || 'Jeremy';

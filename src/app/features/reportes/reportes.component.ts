@@ -263,6 +263,12 @@ export class ReportesComponent {
     // 1. Transformamos faenas de descarga de madera
     descargas.forEach((d, dIdx) => {
       const cantPers = Math.max(d.trabajadores.length, 1);
+      const esperadoIgual = Number((d.total_pago / cantPers).toFixed(2));
+      const esPersonalizado =
+        d.trabajadores.length > 1 &&
+        d.trabajadores.some(w => Math.abs(Number(w.monto_individual || 0) - esperadoIgual) > 0.05);
+      const textoFilas = d.filas_por_carro === 1 ? '1 fila' : `${d.filas_por_carro} filas`;
+
       d.trabajadores.forEach((t, tIdx) => {
         const numRegistro = '#' + (dIdx * 10 + tIdx + 1);
 
@@ -282,7 +288,9 @@ export class ReportesComponent {
           fecha: d.fecha,
           diaSemana,
           tipo: 'DESCARGA',
-          detalle: `${d.cantidad_carros} Carro(s) • ${d.filas_por_carro} filas ($${d.total_pago.toFixed(2)} total ÷ ${cantPers} pers.)`,
+          detalle: esPersonalizado
+            ? `${d.cantidad_carros} Carro(s) • ${textoFilas} ($${d.total_pago.toFixed(2)} total • Reparto personalizado)`
+            : `${d.cantidad_carros} Carro(s) • ${textoFilas} ($${d.total_pago.toFixed(2)} total ÷ ${cantPers} pers.)`,
           companeros: companerosStr,
           observaciones: d.observaciones,
           monto: t.monto_individual,
